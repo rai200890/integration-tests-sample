@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "id": "post_1",
+      "title": "hello wiremock"
+    },
+    {
+      "id": "post_2",
+      "title": "chaos testing notes"
+    }
+  ],
+  "page": "{{val request.query.page or='1'}}",
+  "per_page": "{{val request.query.per_page or='20'}}",
+  "echo_search": "{{val request.query.search or=''}}"
+}

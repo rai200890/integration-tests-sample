@@ -1,0 +1,9 @@
+{{#assign 'id'}}{{randomValue type='UUID'}}{{/assign}}
+{
+  "id": "{{id}}",
+  "title": "{{jsonPath request.body '$.title'}}",
+  "body": "{{jsonPath request.body '$.body'}}",
+  "tags": {{jsonPath request.body '$.tags' default='[]'}},
+  "metadata": {{jsonPath request.body '$.metadata' default='{}'}},
+  "created_at": "{{now format='yyyy-MM-dd\'T\'HH:mm:ssX'}}"
+}

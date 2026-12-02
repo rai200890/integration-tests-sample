@@ -1,0 +1,8 @@
+---
+description: deps/ before HexDocs for dep APIs
+alwaysApply: true
+---
+
+# Library docs
+
+Dep APIs: **`deps/` first** (`@doc`/`lib/`, README, CHANGELOG, `doc/`, usage). Resolve via `mix.exs`/`mix.lock`. Missing → `mix deps.get`. No HexDocs/web until local fails. Prefer lock-pinned version.

@@ -1,0 +1,85 @@
+---
+description: Ecto schemas, Multi, concurrency, migrations, Oban (when used)
+globs: "**/*.{ex,exs}"
+alwaysApply: false
+---
+
+# Elixir & Ecto
+
+Scope / YAGNI / min diff → **`ponytail` wins** (`rule-precedence`). Idioms → `elixir-code-patterns` / `elixir-design` / `elixir-language`. Suite shape → `testing.mdc`.
+
+## 1. Architecture & Schemas
+
+- Schemas pure: project `Schema` / `Ecto.Schema` for fields, associations, changesets — never `Repo` in a schema.
+- All `Repo` calls live in contexts (or focused helpers owned by that context).
+- Split schemas only when the same table needs drastically different workflows (e.g. registration vs settings).
+
+## 2. Querying & Performance
+
+- Prevent N+1: preload via `Repo.preload/3` or join-based `preload/3`.
+- Select only needed columns on hot/large reads (`select/3`).
+- Composable query helpers that accept/return `Ecto.Query`; pin with `^`.
+- Writes:
+  - Batch → `insert_all` / `update_all` / `delete_all` (no row-by-row Elixir loops).
+  - Single-row non-counter update by known id → load + action changeset + `Repo.update/2`.
+  - Balances, limits, available amounts, and other race-sensitive fields → §7 (`update_all` + `inc:` / conditional `where:`).
+  - Multi-step counter / balance moves → smallest txn shape (§3).
+
+## 3. Changesets & Transactions
+
+- Action-specific changesets (`create_changeset/2`, `mark_done/1`) over one generic `changeset/2`.
+- Pair DB constraints with changesets: migrations (`unique_index`, `check` constraints) **and** `unique_constraint` / `foreign_key_constraint` / `check_constraint`. Never rely solely on `unsafe_validate_unique/3` when duplicates mean double-apply / duplicate side effects.
+- Txn shape (`ponytail`: do not rewrite working txns for style):
+  - Prefer `Repo.transaction/1` over `transact/1`. **No `Repo.rollback/1`.**
+  - Tagged mid-txn fails / named steps → `Ecto.Multi` then `Repo.transaction()`. Linear success-only callback OK.
+  - Returning `{:error, _}` from a `transaction/1` fun **commits** — use Multi when steps can fail tagged.
+  - Opaque Multi only via official APIs; never poke `%Ecto.Multi{}` fields.
+  - Step names: verb-first, domain-specific — `elixir-design`.
+  - Prefer Multi `insert`/`update` with changesets so invalid changesets fail before the DB txn.
+  - `run`/`merge`: `{:ok,_}|{:error,_}` (or Multi from `merge`). Never nest txn/Multi inside `Multi.run`.
+  - Multi-returning helpers only when warranted (`ponytail`); compose with `append`/`prepend`.
+- Keep txns short (external HTTP / slow I/O stays outside the write):
+  - **No** HTTP to external services, email, upload, or slow I/O inside txn/`Multi.run`.
+  - Prepare reads/changesets before the txn; call the external service **before** open, or enqueue a job in the same Multi when the job must exist only if the write commits (outbox).
+  - Side-effect notifications / PubSub after commit. Chunk large backfills.
+
+## 4. Oban (when the project uses Oban)
+
+- Prefer Oban for new background jobs when Oban is already a dependency — no parallel job stacks without need (`ponytail`).
+- `Oban.insert` in the same Multi when the write must enqueue work.
+- Minimal args (ids/scalars); reload in `perform/1`; idempotent retries.
+- Malformed args → `FunctionClauseError` (Oban **error**), not soft cancel atoms inventing a second protocol.
+
+## 5. Migrations
+
+- `mix ecto.gen.migration` from the Mix project root — no hand-rolled timestamps.
+- No `@moduledoc` on migrations (keep the module doc-free).
+- Prefer Migration DSL; raw `execute/1` only when DSL cannot — name why in a one-line `#` above `execute`.
+- No app schemas/helpers inside migrations — schemaless/`"table"` queries.
+- Large-table indexes: `@disable_ddl_transaction true`, `@disable_migration_lock true`, `concurrently: true` when appropriate.
+
+## 6. Testing & Sandbox
+
+- Case by layer → `testing.mdc` / project DataCase · IntegrationCase · Toxiproxy case when present.
+- `async: true` when safe; `async: false` for env injectors / shared globals / truncate cleaners.
+- Allow Sandbox for GenServers/Oban/Tasks that hit the DB; no new mock stack without need.
+
+## 7. Concurrency (race-sensitive counters)
+
+When the app updates balances, quotas, or other race-sensitive counters, lost updates and duplicate rows are **data-loss** bugs — ponytail does **not** waive them.
+
+- **Atomic over RMW:** never load a counter, change it in Elixir, then `Repo.update`. Use `update_all` with `inc:` and/or conditional `where:` (e.g. debit only when `balance >= value`). Prefer `insert` + `:on_conflict`/`:conflict_target` over get-then-insert for idempotent webhook/event rows.
+- **Locks (strong consistency):** paths that credit/debit shared counters use pessimistic `lock: "FOR UPDATE"` inside the txn/Multi. Lock multiple rows in stable order (ascending id) to avoid deadlocks. Do **not** use `optimistic_lock` / `lock_version` for counters that must not double-spend — two “successful” retries must not both apply. Non-counter profile/form edits stay as they are unless the task asks (`ponytail`).
+- **Hot entity thrash:** webhook/retry storms on one entity → unique jobs / existing debounce patterns before inventing a new one (`ponytail`).
+
+```elixir
+# ✅ debit only if balance available
+from(a in Account,
+  where: a.id == ^id and a.balance >= ^value
+)
+|> Repo.update_all(inc: [balance: Decimal.negate(value)])
+
+# ❌ race-prone balance update
+a = Repo.get!(Account, id)
+Repo.update!(change(a, balance: Decimal.sub(a.balance, value)))
+```

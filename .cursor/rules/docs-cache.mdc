@@ -1,0 +1,14 @@
+---
+description: 24h docs cache; Grep/MCP over full OpenAPI/WebFetch
+alwaysApply: true
+---
+
+# Docs cache
+
+TTL 24h (`mtime`); refresh in place; download only if missing/failed. Owns Grep/MCP; integration rules list paths only.
+
+**When:** contract deltas (path/method/schema/enum/status/auth/matcher/webhook). Skip rename/format if wire unchanged. Unsure → touched field only.
+
+**Cache:** `.docs-cache/<source>/` via curl/gh/`git pull --ff-only` (or project-local vendor trees when present). Large repos: sparse shallow; report ok/fail. Write then Grep — never dump remotes.
+
+**Read:** `rg` local (`head_limit`). No full-spec Read/WebFetch. Prefer MCP search/`get_endpoint` when available. One human page. No guessed fields; no cross-provider copy.

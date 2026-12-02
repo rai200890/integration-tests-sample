@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: on-failure
+
+  rabbitmq:
+    image: rabbitmq:4.3-management-alpine
+    ports:
+      - "${RABBITMQ_PORT:-5673}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15673}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    restart: on-failure
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host", "0.0.0.0", "-config", "/config/toxiproxy.json"]
+    ports:
+      - "${TOXIPROXY_API_PORT:-8475}:8474"
+      - "${TOXIPROXY_POSTGRES_PORT:-15433}:15432"
+      - "${TOXIPROXY_RABBITMQ_PORT:-25673}:25672"
+    volumes:
+      - ./docker/toxiproxy.json:/config/toxiproxy.json:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: on-failure
+
+  wiremock:
+    image: wiremock/wiremock:3.13.2-alpine
+    ports:
+      - "${WIREMOCK_PORT:-8089}:8080"
+    volumes:
+      - ./docker/wiremock/mappings:/home/wiremock/mappings:rw
+      - ./docker/wiremock/files:/home/wiremock/__files:rw
+    command:
+      - --global-response-templating
+      - --verbose
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/__admin/mappings >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: on-failure
+
+  app:
+    image: nginx:1.27-alpine
+    ports:
+      - "${APP_PORT:-8088}:80"
+    volumes:
+      - ./docker/app/app.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/app/html:/usr/share/nginx/html:ro
+    depends_on:
+      wiremock:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: on-failure
+
+  dockerize:
+    image: jwilder/dockerize:v0.10.0
+
+volumes:
+  pgdata:

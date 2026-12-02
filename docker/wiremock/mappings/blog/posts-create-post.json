@@ -1,0 +1,36 @@
+{
+  "name": "blog create post (jsonPath + random UUID + body file)",
+  "request": {
+    "method": "POST",
+    "urlPath": "/blog/posts",
+    "headers": {
+      "Content-Type": {
+        "contains": "application/json"
+      }
+    },
+    "bodyPatterns": [
+      {
+        "matchesJsonSchema": {
+          "type": "object",
+          "required": ["title", "body"],
+          "properties": {
+            "title": { "type": "string" },
+            "body": { "type": "string" },
+            "tags": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "metadata": { "type": "object" }
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "blog/post-created.json"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "blog post not found (transformerParameters + shared error body)",
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/blog/posts/missing"
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "blog/error.json",
+    "transformerParameters": {
+      "code": "not_found",
+      "message": "post not found"
+    }
+  }
+}

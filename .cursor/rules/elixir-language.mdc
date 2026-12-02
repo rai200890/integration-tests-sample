@@ -1,0 +1,24 @@
+---
+description: Idioms, HexDocs naming, OTP, macros, docs, no ticket keys in source
+globs: "**/*.{ex,exs}"
+alwaysApply: false
+---
+
+# Elixir language
+
+SoT (`<ver>` from `.tool-versions`): `hexdocs.pm/<ver>/process-anti-patterns.html`, `…/macro-anti-patterns.html`, [`naming-conventions`](https://elixir.hexdocs.pm/naming-conventions.html). Match/`when`/`defguard` → `elixir-code-patterns`.
+
+Scope/YAGNI/min diff/`@doc`/`@spec`/helpers → **`ponytail` wins** (`rule-precedence`). Titles → `testing`. Logs → project logging rule when present.
+
+- Naming: `snake_case` vars/funs; `CamelCase` aliases; atoms prefer `:snake_case`. Unused → `_` / `_foo`. Trailing `!` = raises. Bool → `foo?`; guards → `is_foo` (never `is_foo?`). `size` O(1), `length` O(n). Stdlib KV: `get` / `fetch` / `fetch!` — project APIs still prefer tagged `:not_found` over bare `nil` miss. `compare/2` → `:lt`|`:eq`|`:gt`. Banned prefixes → `elixir-design`
+- Lists: no `list[i]` — `Enum.at`/match/`List`
+- Bind `if`/`case`/`cond` results. Required keys: `.field`; optional: `[:key]`
+- Dates: stdlib; `DateTime.utc_now(:second)`. Extra parsers only if already a dep
+- Mix: `mix help`; `mix test path`/`--failed`; no `deps.clean --all`. Prefer project precommit/CI gates (`compile --warnings-as-errors`, `format --check-formatted`, `credo --strict` when configured). Dialyzer before delivering non-trivial `.ex` changes when the project uses it
+- Tests: `start_supervised!`; no `sleep`/`alive?`; sync via monitor/`assert_receive`/`sys.get_state`. Titles → `testing`
+- OTP: named processes via `{Mod, name: …}`; parallel → `Task.async_stream` (often `timeout: :infinity`)
+- Process: no GenServer for pure logic; one module owns Agent/GS API; bind min data before spawn; long-lived under supervisor
+- Macros: prefer fun/`import`/`alias`; thin `quote`; no `Module.concat` for compile-time mods; `use` only for behaviour/`child_spec`
+- Docs: `@doc`/`@spec` only if warranted (`ponytail`); HexDocs shape; pure helpers → `## Examples`+`doctest` when documenting. Closing `"""` at strip indent; `~S"""` when `#`/escapes must not interpolate
+- Comments: no narrative `#`. Allowed: `FIXME:`/`TODO:`/`ponytail:`/`shortcut:`. Multiline → stacked `#` — never `"""` as body comments
+- No ticket keys in `lib/`/`test/`/`config/`; OK commits/PRs/`docs/**`/branches. Strip only touched hunks

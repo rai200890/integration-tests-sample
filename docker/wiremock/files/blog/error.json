@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "{{parameters.code}}",
+    "message": "{{parameters.message}}",
+    "path": "{{request.url}}"
+  }
+}

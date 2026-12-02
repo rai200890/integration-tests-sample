@@ -1,0 +1,23 @@
+---
+description: Domain naming, size, behaviours, contexts, design anti-patterns
+globs: "**/*.{ex,exs}"
+alwaysApply: false
+---
+
+# Elixir design
+
+SoT: `hexdocs.pm/<ver>/design-anti-patterns.html` — `<ver>` from `.tool-versions`.
+
+HexDocs casing/`!`/`?`/`is_`/`get`·`fetch` → `elixir-language`. Match/pipes/`with` → `elixir-code-patterns`. Scope/YAGNI/min diff/helpers → **`ponytail` wins** (`rule-precedence`).
+
+- Names: no `maybe_`/`try_`/`do_`/`safe_`/`attempt_` — verb the action; domain noun when a bare verb is ambiguous. Optional no-op → multi-clause (`filter_from(query, nil)`)
+- No monadic `Maybe`/`Option` wrappers. Expected outcomes → `{:ok,_}|{:error,_}` + `case`/`with`. Optional keys → `[:key]`; required → `.field`. Unexpected faults may crash; never skip tagged handling for expected business/provider errors (ponytail does not waive data-loss paths)
+- `Ecto.Multi` / job step names: verb-first, domain-specific (`:mark_order_shipped`) — not `:request` / `:order` / `:job`
+- Size: ~25 lines/fn, ~300/module — soft; do not split for line count alone (`ponytail`). 3× dup → helper (extract-only, not a new layer)
+- **Module layout:** public `def` first; **all `defp` at end** — reorder only in modules you already touch (`ponytail`)
+- Shared API: `@behaviour` only when shared (one call site → no behaviour — `ponytail`); concrete types > `term`
+- Controllers/HTTP entry: no business logic — contexts. No `Process.put/get`
+- Clauses: related only; opts must not change return type; overlapping bools → atom/enum
+- Control: tagged returns not `rescue` for flow; `!`/raise for bad args/tests/scripts
+- Domain: structs/maps/`Decimal` over string/float soup. Libs: opts/child_spec not global env. App DI (adapters, flags, TTLs, module config): `Application.fetch_env!/2` then `Keyword.fetch!/2` — ban `Application.get_env/3` / `Keyword.get/3` (and soft defaults) for required keys; missing config must crash at the call site
+- vs `ponytail`: never invent behaviours, wrappers, or “cleaner” modules the task did not ask for

@@ -1,0 +1,14 @@
+{
+  "name": "blog list posts (query params + body file)",
+  "request": {
+    "method": "GET",
+    "urlPath": "/blog/posts"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "blog/posts-list.json"
+  }
+}

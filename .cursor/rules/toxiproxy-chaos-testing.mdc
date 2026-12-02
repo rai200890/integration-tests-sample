@@ -1,0 +1,101 @@
+---
+description: Shopify Toxiproxy chaos tests (HTTP API — no ToxiproxyEx)
+globs:
+  - "**/test/**/*toxiproxy*"
+  - "**/test/support/toxiproxy*.ex"
+  - "**/docker/toxiproxy.json"
+alwaysApply: false
+---
+
+# Elixir Toxiproxy & Chaos Testing Standards
+
+Use this rule **only** for network-fault / dependency-cut ExUnit suites (`*_toxiproxy_test.exs`, dedicated Toxiproxy case/helper). Ordinary API/integration tests stay under `testing.mdc`.
+
+## Precedence vs other rules
+
+| Topic | Winner |
+|---|---|
+| Case module for chaos suites | **This rule** — dedicated Toxiproxy case (`async: false`). Not ConnCase / DataCase / happy-path helpers. |
+| Case module for everything else | `testing.mdc` |
+| Faking DB/AMQP failures | **This rule** — cut the real socket via Toxiproxy; do **not** add Application-env function seams / fun overrides. |
+| Test count / YAGNI | `ponytail.mdc` |
+
+Point AMQP at the Toxiproxy listen port only inside RabbitMQ chaos tests (inject then cut). Banned: stubbing `Connection.open` / persist helpers just for tests.
+
+**Do not** add the `toxiproxy_ex` Hex package. Drive Toxiproxy through an HTTP helper to the daemon API or equivalent `curl`/HTTP calls.
+
+## Compose wiring (this basis)
+
+| Piece | Value |
+|---|---|
+| Docker image | `ghcr.io/shopify/toxiproxy:2.12.0` (service `toxiproxy`) |
+| Proxy config | `docker/toxiproxy.json` — `postgres` (`15432`→`db:5432`), `rabbitmq` (`25672`→`rabbitmq:5672`) |
+| Postgres listen | `15432` (app `DB_HOSTNAME=toxiproxy` / `DB_PORT=15432` when chaos-testing Repo) |
+| RabbitMQ listen | `25672` (chaos only — inject listen port; suite keeps direct `5672` otherwise) |
+| API | `TOXIPROXY_URL` (compose: `http://toxiproxy:8474`; host default `http://localhost:8475`) |
+| Wait | `make wait` — dockerize for db / rabbitmq / toxiproxy / wiremock |
+
+Postgres cuts often kill the Ecto sandbox ownership process — reclaim via a new shared owner after re-enable (sandbox txn rolls back). Use `Sandbox.unboxed_run/2` for rows that must survive. Do not call `DBConnection.disconnect_all` on Ownership. RabbitMQ cuts: inject proxied port, then disable proxy — do not route the whole suite through `25672`.
+
+## 1. Core Elixir & ExUnit Principles
+
+- **Disable Async Execution**: Chaos modules must stay `async: false`. Concurrent tests mutating global proxy state will race.
+- **Prefer Scoped Blocks**: Wrap failing calls in `with_postgres_down` / `with_amqp_down` (or equivalent). Cleanup must run even when the assertion raises.
+- **Explicit Stream Direction**: When adding toxics via the HTTP API, set `stream` to `"downstream"` (server → app) or `"upstream"` (app → server) explicitly.
+- **Account for Connection Pools**: After proxy `enabled: false`, reclaim a new sandbox owner. Rows that must survive need `Sandbox.unboxed_run/2`. AMQP open failures need no reclaim.
+- **Assertions / naming**: Follow `testing.mdc` (GWT titles, dense matches) for these suites.
+
+## 2. Common Toxic Specifications
+
+`POST /proxies/{name}/toxics` with JSON. Typical attributes:
+
+| Toxic type | Key attributes | Description | Typical value |
+| :--- | :--- | :--- | :--- |
+| `latency` | `latency`, `jitter` (ms) | Injects network delay | `latency: 1000`, `jitter: 200` |
+| `bandwidth` | `rate` (KB/s) | Throttles throughput | `rate: 50` |
+| `slow_close` | `delay` (ms) | Delays TCP socket close | `delay: 2000` |
+| `timeout` | `timeout` (ms) | Stops data and drops connection | `timeout: 5000` |
+| `reset_peer` | `timeout` (ms) | TCP RST | `timeout: 100` |
+| `limit_data` | `bytes` | Closes after N bytes | `bytes: 1024` |
+
+For a full blackhole, prefer proxy update `{"enabled": false}` over stacking toxics.
+
+```bash
+# cut / restore (host API port default 8475)
+curl -s -X POST http://localhost:8475/proxies/postgres \
+  -H 'Content-Type: application/json' -d '{"enabled":false}'
+curl -s -X POST http://localhost:8475/proxies/postgres \
+  -H 'Content-Type: application/json' -d '{"enabled":true}'
+```
+
+## 3. Idiomatic patterns
+
+```elixir
+# Postgres chaos — Repo must already use the Toxiproxy listen port
+test "when db is down, then the call fails", %{toxiproxy_owner: owner} do
+  assert {:error, _} =
+           with_postgres_down(owner, fn ->
+             # exercise code that hits Repo
+           end)
+end
+
+# AMQP chaos — inject proxied listen port, then cut
+inject_proxied_amqp!()
+
+assert {:error, _reason} =
+         with_amqp_down(fn ->
+           # exercise code that opens AMQP
+         end)
+```
+Setup should `ensure_proxy!/0` and `reset!/0`. `on_exit` resets again and stops the sandbox owner. Postgres-only modules should `skip` when Repo is not on the proxy listen port.
+
+## 4. Anti-Patterns to Ban
+
+- ❌ **DO NOT** add Hex dep `toxiproxy_ex` / call `ToxiproxyEx.*`.
+- ❌ **DO NOT** use happy-path ConnCase helpers as the case module for Toxiproxy chaos suites.
+- ❌ **DO NOT** use `async: true` for chaos modules.
+- ❌ **DO NOT** leave proxies disabled or toxics installed without `reset!/0` / scoped helper cleanup.
+- ❌ **DO NOT** use `Process.sleep/1` to wait on injected toxics; configure client timeouts so failures are fast. Short reclaim polls after proxy re-enable are OK.
+- ❌ **DO NOT** point Ecto at upstream Postgres (`db:5432`) in Postgres chaos tests — use listen `15432`.
+- ❌ **DO NOT** set global `RABBITMQ_PORT=25672` for the whole suite — inject only in RabbitMQ chaos tests.
+- ❌ **DO NOT** invent Application-env **function seams** to fake dependency failures when Toxiproxy can cut the socket.

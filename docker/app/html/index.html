@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cursor basis — sample app</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 40rem;
+        margin: 3rem auto;
+        line-height: 1.5;
+      }
+      code {
+        background: #f4f4f4;
+        padding: 0.1rem 0.35rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sample app</h1>
+    <p>
+      Front door for the Compose stack (<code>app</code> service). API paths under
+      <code>/api/</code> proxy to WireMock.
+    </p>
+    <ul>
+      <li><a href="/health">/health</a></li>
+      <li><a href="/api/blog/hello">/api/blog/hello</a></li>
+    </ul>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "id": "{{request.path.postId}}",
+  "title": "sample-post",
+  "status": "published",
+  "retrieved_at": "{{now}}"
+}

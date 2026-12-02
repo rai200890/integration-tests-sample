@@ -1,0 +1,14 @@
+{
+  "name": "blog get post by id (path template + body file)",
+  "request": {
+    "method": "GET",
+    "urlPathTemplate": "/blog/posts/{postId}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "blog/post.json"
+  }
+}

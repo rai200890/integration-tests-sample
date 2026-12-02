@@ -1,0 +1,11 @@
+---
+description: Compose/Dockerfile vs local Docker docs cache
+globs: "{docker-compose*.yml,docker-compose*.yaml,**/{Dockerfile,Dockerfile.*,.dockerignore}}"
+alwaysApply: false
+---
+
+# Docker docs
+
+No invented Compose/Dockerfile keys. Sources: `.docs-cache/docker/docs/` else docs.docker.com.
+
+Deltas only: Compose `services`/`build`/`networks`/`healthcheck`/interpolation; Dockerfile stages; `.dockerignore`; `docker compose` CLI. App/provider env values out of scope.

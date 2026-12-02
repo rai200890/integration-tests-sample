@@ -1,0 +1,13 @@
+---
+description: WireMock stubs — local docs; no invented matchers
+globs: "{docker/wiremock/**,docker-compose*.yml}"
+alwaysApply: false
+---
+
+# WireMock
+
+No invented matchers/listeners/Handlebars. Image: `wiremock/wiremock:3.13.2-alpine` + `--global-response-templating`.
+
+**Sources:** `.docs-cache/wiremock/` else wiremock.org/docs.
+
+Mappings under `docker/wiremock/mappings/` (`request`/`response`); bodies via `bodyFileName` → `docker/wiremock/files/`. Prefer tighter matchers over `priority`. Shared bodies + templating over cloned near-identical files.

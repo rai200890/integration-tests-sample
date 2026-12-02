@@ -1,0 +1,38 @@
+---
+description: given/when-then GWT titles; success+error; scenario moduledocs; no body #; @attrs; support @doc/@spec
+globs: test/**/*.{ex,exs}
+alwaysApply: false
+---
+
+# Integration testing
+
+Owns GWT titles, coverage shape, `@moduledoc` scenarios, `@attrs`, support docs. Does **not** own OTP sync primitives, provider contracts, or scope — defer:
+
+| Concern | SoT |
+|---|---|
+| no narrative `#`, no ticket keys in source, `start_supervised!`, no `sleep`/`alive?`, sync primitives | `elixir-language` |
+| Skip trivial one-liners; YAGNI / no new deps | `ponytail` |
+| Ponytail “no frameworks/fixtures” in this repo | ExUnit + `test/support` — no new test stacks / ad-hoc demos |
+| Match/pipes/`with`/tagged returns | `elixir-code-patterns` |
+| Naming bans / size / `@behaviour` | `elixir-design` |
+| Multi / txn / migrations / counter concurrency / Oban | `elixir-ecto` |
+| Provider wire fields / OAS refresh | provider rules / `docs-cache` |
+| Green suite before PR | project precommit (`AGENTS.md` when present) |
+
+Ban everywhere: `happy_path`/`happy path`/`sad_path`.
+
+**Coverage:** success + error per surface (doc exceptions in `@moduledoc`). Thin probes may be success-only.
+
+**Titles:** entire `describe`/`test` string lowercase BDD — `given` → `when …, then …` (incl. acronyms/headers/verbs: `api`, `get /me`, `bearer`; not `API`/`GET`). Present tense; one outcome; no `should`. Feature name lives in the module / `@moduledoc` / `@moduletag` (ExUnit forbids nested `describe`). Flat `describe` = shared precondition (+ `(successful|error scenarios)`); `test` = one check. No HTTP-verb describes for business flows.
+
+**`@moduledoc`:** purpose → optional flow link (`docs/<suite>/…/*.md`) → `## Scenario N — …` (success|error). Narrative here, ExUnit titles short. Suite markdown under `docs/` follows `docs-generation`.
+
+**No narration comments** — no body `#` in setup/describe/test/defp that restate the next line, explain “coverage debt”, or narrate choices. Rationale → `@moduledoc` / GWT title / suite docs / Cursor rules. (`ponytail:` ceiling comments stay allowed.)
+
+**`@attrs`:** paths, error codes, headers, status strings, IPs/CIDRs, timeouts, scopes, stub fault prefixes. Leave describe/test titles as literals. One-off JSON keys / bare HTTP statuses OK unless paired with a named constant.
+
+**AAA:** Arrange (factory/stubs/`setup`) → Act (one HTTP/webhook/journey) → Assert public outcome (status, body, stubs — not private helpers). One outcome/`test`. Prefer one pattern match with many fields (`assert {:ok, %{id: ^id, status: "done"}} = …`) over stacked `assert x.field ==`; pin with `^`; `refute Map.has_key?` for absences; `refute` secrets in JSON.
+
+**Black-box / HTTP over SQL:** assert through the service under test’s HTTP API when a route exists. Do not reach into app repos for setup or assertions the public API covers. Raw SQL only for documented gaps. Note why in `@moduledoc` or the support helper `@doc`.
+
+**Support (`test/support/**`):** `@moduledoc`; public `def` → `@doc`+`@spec` (bang notes raise). Same `@attrs` + no body `#`. No invented fields — match contracts.

@@ -1,0 +1,21 @@
+---
+description: docs/ suite docs — Mermaid + Gherkin from ExUnit
+globs: docs/**/*.md
+alwaysApply: false
+---
+
+# Suite docs
+
+**Where:** `docs/` only (mirror `test/<suite>/`). Index `docs/README.md`. Never `test/**/docs` or `support/`.
+
+**Src:** ExUnit `describe`/`test` + `@moduledoc` (+ stubs when present). No invented fields/statuses.
+
+**Files:** suite/product `README.md` = overview + Mermaid + short Gherkin + links; flow `*.md` = prose + Mermaid + full Gherkin. Tests linked as `test/…/*.exs`.
+
+**Titles:** H1 bare name. `## Scenarios` / `### Scenarios — <path>`. No `(integration tests)` / `(Gherkin)`.
+
+**Mermaid:** ≥1 per flow/README. `sequenceDiagram` / `flowchart` / `stateDiagram-v2`. Participants/nodes = PascalCase full names only — no `as` aliases, no `id[label]` / short ids. Drop ASCII sequences.
+
+**Gherkin:** `## Scenarios` → ` ```gherkin `. `given X`→`Given X`; `when Y, then Z`→`When`/`Then`. Lowercase GWT (`testing`). Outline+Examples for params. `@skip` keep, don’t delete. README Feature may point at child docs.
+
+**Links:** `@moduledoc` Flow overview → `docs/…/*.md`. Drift with suite → update same change.

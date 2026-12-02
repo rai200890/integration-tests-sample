@@ -1,0 +1,51 @@
+---
+description: Match, pipes, atoms, with, multiline, code anti-patterns
+globs: "**/*.{ex,exs}"
+alwaysApply: false
+---
+
+# Elixir code patterns
+
+SoT: `hexdocs.pm/<ver>/code-anti-patterns.html` + [`patterns-and-guards`](https://elixir.hexdocs.pm/patterns-and-guards.html) — `<ver>` from `.tool-versions`.
+
+Owns match/pipes/atoms/`with`/multiline/errors **once warranted**. Scope/YAGNI/helpers·structs·`defguard` → **`ponytail`** (`rule-precedence`). Don't expand diffs for style. Follow `mix format`.
+
+- `def`/`defp`: multiline → `do…end`; `do:` single-line only. Multi-clause: any multiline → all `do…end`. Blank line between multiline clauses; no blanks between grouped `do:` clauses
+- Match: multi-clause > nested `if`; `case` one value; `cond` last. Heads specific→general. Unpack 1–3 used fields; ≥4 → `%User{} = user` + dots. Route+forward: `%User{status: :pending} = user` (not body `if`). Nest ≤2 levels in heads; deeper → `with`/`case` in body. Pin `^var`. `=` on `{:ok,_}` only if exceptional; else `case`/`with`. Deep `if`/`else` → multi-clause + `when`
+- Struct vs map: domain `%User{…}` (never plain map when struct expected); JSON `%{"id" => id}` then cast (**never** `to_atom` at trust boundary); duck `%{id: id}` only in warranted helpers. `@enforce_keys` only on new plain `defstruct` — no retrofit (`ponytail`)
+- Lists/binaries: `[h | t]` / `[]`; empty map → `map == %{}` / `map_size==0` (bare `%{}` matches any). `<<"Bearer ", t::binary>>`
+- Guards: Kernel/Bitwise + guard macros; must be **`true`** (`when x != nil`); `and`/`or`/`not` only; `defguard` only if reuse warranted (`ponytail`)
+- CC (touched fns only): ban nested `case`/`with`/`if`/`cond`. Prefer multi-clause, flat `with` (≥2 fails), or local `defp` — don't flatten siblings (`ponytail`). Prefer `FunctionClauseError` over silent `_`
+
+```elixir
+# ❌ nested case → ✅ flat with
+with {:ok, Mod} <- adapter(),
+     {:ok, result} <- Mod.call(input), do: result
+```
+
+- Pipes: ≥2 steps; bare value on own line (under `=` when assigned); never call as head. Ban one-step + multiline `fn` in pipe (→ `defp`). Nest lookup/config into dispatcher (one level). `tap`/`then` only in multi-step. OK: `Multi.new()|>`, schema`|>where`, Application/Keyword → resolver
+
+```elixir
+# ❌ call-as-head / one-step / lookup|>dispatch
+configured_client() |> dispatch(params, opts)
+# ✅
+dispatch(configured_client(), params, opts)
+raw |> String.trim() |> format()
+```
+
+- Enum: ban `for`; `Enum.map`/`reduce`/`filter`/`into` (`into/3` over map-then-into)
+- Bool: `and`/`or`/`not`; `&&`/`||`/`!` only nil-ish
+- Atoms: never `to_atom/1`; match / `to_existing_atom/1` / `safe_concat`
+- `with`: ≥2 fail arrows; ban one-level + non-failing padding (`=` first); no bare `nil` miss
+
+```elixir
+# ❌ one-level with → ✅ case
+case Catalog.get_item(id) do
+  %Item{} = item -> render(conn, item)
+  nil -> {:error, :not_found}
+end
+```
+
+- API: `{:ok,_}|{:error,_}`; no `nil` miss (`:not_found`); bang raises; no `_` on tagged returns
+- Txn → `elixir-ecto` (no `Repo.rollback/1`; no nest); don't restyle working txns (`ponytail`)
+- Arity: group maps/structs/kw. Namespace under the Mix app root module. Structs <32. No new structs/`@behaviour` unasked (`ponytail`)

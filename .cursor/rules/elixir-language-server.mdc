@@ -1,0 +1,9 @@
+---
+description: Expert LS + ReadLints over compile/deps dumps
+globs: "**/*.{ex,exs,heex}"
+alwaysApply: false
+---
+
+# Elixir LS
+
+Prefer IDE diagnostics over agent compile/`deps/` dumps. **One** server: Expert else Lexical else ElixirLS — never two. Missing → install Expert only. After edits: `ReadLints` — not full-module reads or `mix compile` for errors. `mix compile`/`test` for runtime/CI; Credo/`mix precommit` for gates.

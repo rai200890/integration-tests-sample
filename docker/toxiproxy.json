@@ -1,0 +1,14 @@
+[
+  {
+    "name": "postgres",
+    "listen": "0.0.0.0:15432",
+    "upstream": "db:5432",
+    "enabled": true
+  },
+  {
+    "name": "rabbitmq",
+    "listen": "0.0.0.0:25672",
+    "upstream": "rabbitmq:5672",
+    "enabled": true
+  }
+]
